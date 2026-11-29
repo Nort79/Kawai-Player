@@ -326,7 +326,7 @@ function refresh(forceAuto){
 function pick(){
   const outs=getOutputsList();
   selectedId=$('out').value;
-  out=outs.find(o=>o.id===selectedId)||null;
+  out=outs.find(o=>o.id==selectedId)||null;
   if(out){status('Conectat la: '+(out.name||'Pian MIDI'));$('test').disabled=false;sendVolumeCC()}
 }
 $('out').onchange=()=>{allOff();pick()};
