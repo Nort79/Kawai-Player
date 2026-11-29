@@ -6,7 +6,6 @@
 <title>Kawai KDP120 Player</title>
 <style>
 :root{--bg:#1d2a34;--panel:#26363f;--line:#3a4d58;--text:#eef0ec;--mute:#9db0b8;--brass:#d2ad62;--key:#f6f4ee;--ebony:#12181d;--lit:#d2ad62;--hover:#2f424d}
-@media (prefers-color-scheme: light){:root{--bg:#e9eef0;--panel:#fff;--line:#c6d2d8;--text:#18242c;--mute:#51666f;--brass:#8a6516;--lit:#c9962f;--hover:#f1f5f7}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Georgia,"Times New Roman",serif;padding:16px}
 main{max-width:860px;margin:0 auto}
@@ -16,10 +15,9 @@ p.sub{color:var(--mute);margin:0 0 16px}
 label{display:block;color:var(--mute);font-size:.9rem;margin-bottom:4px}
 select,input[type=number]{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;font:inherit}
 .row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1 1 180px}
-button{font:inherit;padding:9px 16px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--text);cursor:pointer;transition:opacity .15s}
+button{font:inherit;padding:9px 16px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--text);cursor:pointer}
 button.main{background:var(--brass);color:#14181b;border-color:var(--brass);font-weight:700}
 button.active{border-color:var(--brass);color:var(--brass)}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 button:disabled{opacity:.4;cursor:default}
 #drop{border:1px dashed var(--line);border-radius:6px;padding:18px;text-align:center;color:var(--mute);cursor:pointer}
 #drop.over{border-color:var(--brass);color:var(--text)}
@@ -43,16 +41,13 @@ input[type=range]{width:100%;accent-color:var(--brass)}
 .pl-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .pl-dur{color:var(--mute);font-size:.85rem;font-variant-numeric:tabular-nums}
 .pl-del{padding:2px 8px;font-size:.85rem;border:none;background:transparent;color:var(--mute)}
-.pl-del:hover{color:#e07a6a}
 .pl-header{display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:8px}
-details{color:var(--mute);font-size:.92rem}summary{cursor:pointer;color:var(--text)}
-details p{margin:8px 0}
 </style>
 </head>
 <body>
 <main>
 <h1>Kawai KDP120 Player</h1>
-<p class="sub">Redă muzică clasică direct pe pianul tău Kawai — control complet de pe canapea.</p>
+<p class="sub">Redă muzică clasică direct pe pianul tău Kawai — control de pe canapea.</p>
 
 <div class="panel">
   <div class="row">
@@ -62,13 +57,13 @@ details p{margin:8px 0}
       <button id="test" disabled>Notă de test</button>
     </div>
   </div>
-  <div id="status" role="status">Deschide în Chrome sau Edge și apasă „Conectează MIDI”.</div>
+  <div id="status" role="status">Apasă „Conectează MIDI” pentru a lega pianul.</div>
 </div>
 
 <div class="panel">
   <div class="keys" id="keys" aria-hidden="true"></div>
   <p id="now-playing" style="margin:10px 0 4px;font-weight:700;color:var(--brass)">Nicio melodie selectată</p>
-  <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Poziție">
+  <input id="seek" type="range" min="0" max="1000" value="0">
   <div class="time"><span id="cur">0:00</span><span id="dur">0:00</span></div>
   
   <div class="controls">
@@ -88,7 +83,7 @@ details p{margin:8px 0}
 </div>
 
 <div class="panel">
-  <div id="drop" tabindex="0">Apasă aici sau trage fișiere .mid / .midi din folderul tău</div>
+  <div id="drop" tabindex="0">Apasă aici sau trage fișiere .mid / .midi</div>
   <input id="file" type="file" accept=".mid,.midi,audio/midi" multiple hidden>
   <div class="pl-header">
     <span id="pl-count" style="color:var(--mute);font-size:.9rem">0 melodii în listă</span>
@@ -100,117 +95,80 @@ details p{margin:8px 0}
   <ul id="playlist"></ul>
 </div>
 
-<details class="panel">
-  <summary>Ghid rapid (Chrome / Edge)</summary>
-  <p>1. Deschide acest fișier în <b>Google Chrome</b> sau <b>Microsoft Edge</b> (Firefox nu suportă Web MIDI).</p>
-  <p>2. Leagă pianul prin cablu USB-B sau Bluetooth MIDI, pornește-l și apasă <b>Conectează MIDI</b>.</p>
-  <p>3. Folosește cursorul <b>Volum (Canapea / Seară)</b> ca să dai pianul mai încet fără să te ridici.</p>
-</details>
-</main>
-
 <script>
 const $=id=>document.getElementById(id);
 let acc=null,out=null,song=null,pos=0,playing=false,startWall=0,idx=0,speed=1,timer=null,vq=[];
 let playlist=[],currentIdx=-1,isShuffle=false,volScale=1;
 const sounding=new Map();
 
-// Claviatură 88 clape
 const keysEl=$('keys'),keyEl={};
 (function(){
-  const blackSet=[1,3,6,8,10];let wi=0;const wn=52,ww=100/wn;
+  const blackSet=new Set([1,3,6,8,10]);let wi=0;const wn=52,ww=100/wn;
   for(let n=21;n<=108;n++){
-    const black=blackSet.includes(n%12),el=document.createElement('div');
+    const black=blackSet.has(n%12),el=document.createElement('div');
     if(black){el.className='b';el.style.left=(wi*ww-.45)+'%'}else{el.className='w';wi++}
     keyEl[n]=el;
   }
-  for(let n=21;n<=108;n++)if(!blackSet.includes(n%12))keysEl.appendChild(keyEl[n]);
-  for(let n=21;n<=108;n++)if(blackSet.includes(n%12))keysEl.appendChild(keyEl[n]);
+  for(let n=21;n<=108;n++)if(!blackSet.has(n%12))keysEl.appendChild(keyEl[n]);
+  for(let n=21;n<=108;n++)if(blackSet.has(n%12))keysEl.appendChild(keyEl[n]);
 })();
 
-// Generator piese incluse
-function makeSong(bpm,events){
-  const beatMs=60000/bpm,ev=[];
-  events.forEach(([b,type,a,val])=>ev.push({t:b*beatMs,b:[type,a,val]}));
+function makeSong(bpm,notes){
+  const beatMs=60000/bpm,ev=[{t:0,b:[0xB0,64,127]}];
+  notes.forEach(([start,dur,pitch,vel])=>{
+    ev.push({t:start*beatMs,b:[0x90,pitch,vel||70]});
+    ev.push({t:(start+dur)*beatMs,b:[0x80,pitch,0]});
+  });
   ev.sort((a,b)=>a.t-b.t);
-  return{ev,dur:ev.length?ev[ev.length-1].t+500:0};
+  const last=ev.length?ev[ev.length-1].t:0;
+  ev.push({t:last+100,b:[0xB0,64,0]});
+  return{ev,dur:last+400};
 }
+
 function getBuiltInSongs(){
-  // 1. Beethoven Emperor Part 1 Intro & Cadenza
-  const emp1=[[0,0xB0,64,127]];let t=0;
-  [[39,51,55,58,63,67,75],[44,56,60,63,68,72,80],[46,58,62,65,70,74,82]].forEach(ch=>{
-    ch.forEach(n=>emp1.push([t,0x90,n,105]));t+=2.2;ch.forEach(n=>emp1.push([t,0x80,n,0]));t+=0.4;
-  });
-  const arp1=[39,43,46,51,55,58,63,67,70,75,79,82,87,82,79,75,70,67,63,58,55,51];
-  arp1.forEach((n,i)=>{emp1.push([t,0x90,n,58+Math.round(Math.sin(i/arp1.length*Math.PI)*32)]);emp1.push([t+0.35,0x80,n,0]);t+=0.22});
-  emp1.push([t,0xB0,64,0],[t+0.1,0xB0,64,127]);t+=0.5;
-  const arp2=[44,48,51,56,60,63,68,72,75,80,84,87,92,87,84,80,75,72,68,63,60,56];
-  arp2.forEach((n,i)=>{emp1.push([t,0x90,n,56+Math.round(Math.sin(i/arp2.length*Math.PI)*30)]);emp1.push([t+0.35,0x80,n,0]);t+=0.23});
-  emp1.push([t,0xB0,64,0],[t+0.1,0xB0,64,127]);t+=0.5;
-  const arp3=[46,50,53,58,62,65,70,74,77,82,86,89,94,89,86,82,77,74,70,65,62,58];
-  arp3.forEach((n,i)=>{emp1.push([t,0x90,n,60+Math.round(Math.sin(i/arp3.length*Math.PI)*34)]);emp1.push([t+0.35,0x80,n,0]);t+=0.21});
-  for(let k=0;k<10;k++){const tr=k%2===0?82:84;emp1.push([t,0x90,tr,68-k*2],[t+0.13,0x80,tr,0]);t+=0.14}
-  emp1.push([t,0xB0,64,0],[t+0.1,0xB0,64,127]);
-  [[51,75,1.5],[50,74,0.5],[51,75,1.0],[55,79,1.0],[58,82,1.5],[56,80,0.5],[55,79,1.0],[53,77,1.0],[51,75,2.5]].forEach(([a,b,d])=>{
-    emp1.push([t,0x90,39,55],[t,0x90,a,65],[t,0x90,b,72]);t+=d;
-    emp1.push([t,0x80,39,0],[t,0x80,a,0],[t,0x80,b,0]);
-  });
-  emp1.push([t,0xB0,64,0]);
+  const e1=[];let t=0;
+  ['39,51,55,63,67,75','44,56,60,68,72,80','46,58,62,70,74,82'].forEach(c=>{c.split(',').forEach(n=>e1.push([t,2.1,+n,105]));t+=2.5});
+  '39,46,51,55,58,63,67,70,75,79,82,87,91,87,82,79,75,70,67,63'.split(',').forEach(n=>{e1.push([t,0.35,+n,72]);t+=0.22});t+=0.4;
+  '44,51,56,60,63,68,72,75,80,84,87,92,87,84,80,75,72,68,63,60'.split(',').forEach(n=>{e1.push([t,0.35,+n,70]);t+=0.22});t+=0.4;
+  for(let k=0;k<8;k++){e1.push([t,0.13,k%2?84:82,65]);t+=0.14}
+  '75,79,77,75,74,75,79,82'.split(',').forEach(n=>{e1.push([t,0.9,39,55],[t,0.9,+n,75]);t+=1});
 
-  // 2. Beethoven Emperor Part 2 Adagio
-  const emp2=[[0,0xB0,64,127]];t=0;
-  [[47,54,59,63],[49,54,61,64],[51,54,59,66],[47,54,59,63]].forEach(ch=>{
-    ch.forEach(n=>emp2.push([t,0x90,n,48]));t+=2.5;ch.forEach(n=>emp2.push([t,0x80,n,0]));
+  const e2=[];t=0;
+  '78,76,75,73,71,70,71,73,76,75,73,71,70'.split(',').forEach(n=>{
+    e2.push([t,1.1,47,45],[t,1.1,54,48],[t,1.1,+n,65]);t+=1.2;
   });
-  emp2.push([t,0xB0,64,0],[t+0.1,0xB0,64,127]);
-  [[78,1.5],[76,0.5],[75,1.0],[73,1.0],[71,1.5],[73,0.5],[75,1.0],[78,1.0],[76,1.5],[75,0.5],[73,1.0],[71,1.0],[70,2.5]].forEach(([n,d])=>{
-    emp2.push([t,0x90,47,42],[t,0x90,54,44],[t,0x90,n,64]);t+=d;
-    emp2.push([t,0x80,47,0],[t,0x80,54,0],[t,0x80,n,0]);
-  });
-  emp2.push([t,0xB0,64,0]);
 
-  // 3. Beethoven Emperor Part 3 Rondo
-  const emp3=[[0,0xB0,64,127]];t=0;
-  [[46,58,0.5],[51,63,1.0],[55,67,0.5],[58,70,1.0],[63,75,0.5],[67,79,1.0],[65,77,0.5],[63,75,0.5],[62,74,0.5],[60,72,1.0],[58,70,0.5],[56,68,1.0],[55,67,0.5],[53,65,1.0],[51,63,1.5]].forEach(([a,b,d])=>{
-    emp3.push([t,0x90,39,70],[t,0x90,a,82],[t,0x90,b,92]);t+=d;
-    emp3.push([t,0x80,39,0],[t,0x80,a,0],[t,0x80,b,0]);
+  const e3=[];t=0;
+  '58,63,67,70,75,77,75,74,72,70,68,67,65,63'.split(',').forEach(n=>{
+    e3.push([t,0.45,39,72],[t,0.45,+n,90]);t+=0.5;
   });
-  emp3.push([t,0xB0,64,0]);
 
-  // 4. Bach Preludiul BWV 846
-  const bach=[[0,0xB0,64,127]];t=0;
-  [[60,64,67,72,76],[60,62,69,74,77],[59,62,67,74,79],[60,64,67,72,76]].forEach(ch=>{
-    for(let r=0;r<2;r++){[0,1,2,3,4,2,3,4].forEach(idx=>{
-      const n=ch[idx];bach.push([t,0x90,n,idx<2?62:56],[t+0.48,0x80,n,0]);t+=0.5;
-    })}
+  const bach=[];t=0;
+  const pat=[0,1,2,3,4,2,3,4];
+  ['48,52,55,60,64','48,53,57,62,65','47,50,55,62,65','48,52,55,60,64'].forEach(c=>{
+    const ns=c.split(',');for(let r=0;r<2;r++)pat.forEach(i=>{bach.push([t,0.48,+ns[i],60]);t+=0.5});
   });
-  bach.push([t,0xB0,64,0]);
 
-  // 5. Chopin Nocturna Op. 9 Nr. 2
-  const chopin=[[0,0xB0,64,127]];t=0;
-  [[70,0.5],[79,1.5],[77,0.5],[79,0.5],[77,0.5],[75,1.5],[70,0.5],[79,1.5],[72,0.5],[80,1.5],[79,0.5],[77,0.5],[75,0.5],[74,1.5],[75,0.5],[77,1.5]].forEach(([n,d])=>{
-    chopin.push([t,0x90,39,45],[t,0x90,55,48],[t,0x90,n,68]);t+=d;
-    chopin.push([t,0x80,39,0],[t,0x80,55,0],[t,0x80,n,0]);
+  const chopin=[];t=0;
+  '70,79,77,79,77,75,70,72,80,79,77,75,74,75,72'.split(',').forEach(n=>{
+    chopin.push([t,0.9,39,45],[t,0.9,55,48],[t,0.9,+n,68]);t+=1;
   });
-  chopin.push([t,0xB0,64,0]);
 
-  // 6. Beethoven Fur Elise
-  const elise=[[0,0xB0,64,127]];t=0;
-  [76,75,76,75,76,71,74,72,69,57,60,64,69,71,64,68,71,72,64,76,75,76,75,76,71,74,72,69].forEach(n=>{
-    elise.push([t,0x90,n,64],[t+0.45,0x80,n,0]);t+=0.5;
+  const elise=[];t=0;
+  '76,75,76,75,76,71,74,72,69,60,64,69,71,64,68,71,72'.split(',').forEach(n=>{
+    elise.push([t,0.45,+n,65]);t+=0.5;
   });
-  elise.push([t,0xB0,64,0]);
 
   return[
-    {name:'Beethoven — Concertul Nr. 5 „Emperor” (Partea I — Intro & Cadență)',data:makeSong(66,emp1)},
-    {name:'Beethoven — Concertul Nr. 5 „Emperor” (Partea a II-a — Adagio)',data:makeSong(54,emp2)},
-    {name:'Beethoven — Concertul Nr. 5 „Emperor” (Partea a III-a — Rondo)',data:makeSong(116,emp3)},
+    {name:'Beethoven — Concertul Nr. 5 „Emperor” (Partea I)',data:makeSong(66,e1)},
+    {name:'Beethoven — Concertul Nr. 5 „Emperor” (Partea a II-a)',data:makeSong(54,e2)},
+    {name:'Beethoven — Concertul Nr. 5 „Emperor” (Partea a III-a)',data:makeSong(116,e3)},
     {name:'J.S. Bach — Preludiul în Do Major (BWV 846)',data:makeSong(108,bach)},
     {name:'Frédéric Chopin — Nocturna Op. 9 Nr. 2',data:makeSong(62,chopin)},
     {name:'L. van Beethoven — Für Elise',data:makeSong(124,elise)}
   ];
 }
 
-// Parser MIDI extern
 function parse(buf){
   const d=new DataView(buf);let p=0;
   const str=n=>{let s='';for(let i=0;i<n;i++)s+=String.fromCharCode(d.getUint8(p++));return s};
@@ -247,7 +205,6 @@ function parse(buf){
   return{ev,dur:ev.length?ev[ev.length-1].t:0};
 }
 
-// Trimitere MIDI + Volum
 function raw(bytes,ts){if(out)try{out.send(bytes,ts)}catch(e){}}
 function sendVolumeCC(){
   const v=Math.min(127,Math.max(0,+$('vol').value||100));
@@ -276,7 +233,6 @@ function allOff(){
   Object.values(keyEl).forEach(k=>k.classList.remove('on'));
 }
 
-// Transport
 const fmt=ms=>{const s=Math.max(0,Math.round(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function bisect(t){let lo=0,hi=song.ev.length;while(lo<hi){const m=(lo+hi)>>1;song.ev[m].t<t?lo=m+1:hi=m}return lo}
 function loop(){
@@ -319,7 +275,7 @@ $('seek').oninput=e=>{
 $('seek').onchange=()=>{seeking=false};
 $('vol').oninput=e=>{
   const v=+e.target.value;
-  $('vv').textContent=Math.round(v/100*100)+'%';
+  $('vv').textContent=v+'%';
   volScale=v<100?(0.35+0.65*(v/100)):(1+(v-100)/100);
   sendVolumeCC();
 };
@@ -330,18 +286,17 @@ $('tempo').oninput=e=>{
 };
 (function vis(){
   const now=performance.now();
-  while(vq.length&&vq[0].at<=now){const v=vq.shift();if(keyEl[v.n])keyEl[v.n].classList.toggle('on',v.on)}
+  while(vq.length&&vq.at<=now){const v=vq.shift();if(keyEl[v.n])keyEl[v.n].classList.toggle('on',v.on)}
   requestAnimationFrame(vis);
 })();
 
-// Conectare MIDI
 function status(t,err){const s=$('status');s.textContent=t;s.className=err?'err':''}
 function refresh(){
   const sel=$('out'),prev=out&&out.id;sel.innerHTML='';
   const outs=[...acc.outputs.values()];
   if(!outs.length){
     sel.innerHTML='<option>Niciun pian găsit</option>';out=null;$('test').disabled=true;
-    status('Niciun dispozitiv MIDI găsit. Verifică cablul USB sau Bluetooth-ul și pornește pianul.',true);return;
+    status('Niciun dispozitiv MIDI găsit. Conectează pianul și apasă din nou.',true);return;
   }
   outs.forEach(o=>{const op=document.createElement('option');op.value=o.id;op.textContent=o.name;sel.appendChild(op)});
   const kawai=outs.find(o=>/kawai/i.test(o.name));
@@ -353,13 +308,12 @@ function pick(){
 }
 $('out').onchange=()=>{allOff();pick()};
 $('connect').onclick=async()=>{
-  if(!navigator.requestMIDIAccess){status('Acest browser nu suportă Web MIDI. Deschide pagina în Google Chrome sau Edge.',true);return}
-  try{acc=await navigator.requestMIDIAccess();acc.onstatechange=refresh;refresh()}
-  catch(e){status('Accesul MIDI a fost blocat. Permite accesul din setările browserului.',true)}
+  if(!navigator.requestMIDIAccess){status('Acest browser nu suportă Web MIDI.',true);return}
+  try{acc=await navigator.requestMIDIAccess({sysex:false});acc.onstatechange=refresh;refresh()}
+  catch(e){status('Eroare MIDI: '+e.message,true)}
 };
 $('test').onclick=()=>{sendVolumeCC();raw([0x90,60,Math.round(80*volScale)]);setTimeout(()=>raw([0x80,60,0]),600)};
 
-// Playlist
 function renderPlaylist(){
   const ul=$('playlist');ul.innerHTML='';
   $('pl-count').textContent=playlist.length+(playlist.length===1?' melodie în listă':' melodii în listă');
@@ -421,9 +375,9 @@ drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
 drop.ondragleave=()=>drop.classList.remove('over');
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');loadFiles(e.dataTransfer.files)};
 
-// Pornire inițială cu piesele incluse
 playlist=getBuiltInSongs();
 selectSong(0,false);
 </script>
+</main>
 </body>
 </html>
