@@ -201,7 +201,7 @@ function parse(buf){
   const toMs=tk=>{let s=seg[0];for(let i=seg.length-1;i>=0;i--)if(seg[i].tick<=tk){s=seg[i];break}return s.ms+(tk-s.tick)*s.mpq/div/1000};
   ev.forEach(e=>e.t=toMs(e.tick));
   ev.sort((a,b)=>a.t-b.t);
-  if(!ev.some(e=>(e.b[0]>>4)===9&&e.b[2]>0))throw Error('Nu s-au găsit note muzicale.');
+  if(!ev.some(e=>(e.b[0]>>4)===9&&e.b[2]>0))throw Error('No notes found.');
   return{ev,dur:ev.length?ev[ev.length-1].t:0};
 }
 
@@ -290,27 +290,40 @@ $('tempo').oninput=e=>{
   requestAnimationFrame(vis);
 })();
 
+function getOutputsList(){
+  const list=[];
+  if(!acc||!acc.outputs)return list;
+  if(typeof acc.outputs.forEach==='function'){
+    acc.outputs.forEach(o=>list.push(o));
+  }else{
+    for(const o of acc.outputs)list.push(o);
+  }
+  return list;
+}
+
 function status(t,err){const s=$('status');s.textContent=t;s.className=err?'err':''}
 function refresh(){
   const sel=$('out'),prev=out&&out.id;sel.innerHTML='';
-  const outs=[...acc.outputs.values()];
+  const outs=getOutputsList();
   if(!outs.length){
     sel.innerHTML='<option>Niciun pian găsit</option>';out=null;$('test').disabled=true;
     status('Niciun dispozitiv MIDI găsit. Conectează pianul și apasă din nou.',true);return;
   }
   outs.forEach(o=>{const op=document.createElement('option');op.value=o.id;op.textContent=o.name;sel.appendChild(op)});
   const kawai=outs.find(o=>/kawai/i.test(o.name));
-  sel.value=(outs.find(o=>o.id===prev)||kawai||outs[0]).id;pick();
+  const chosen=outs.find(o=>o.id===prev)||kawai||outs[0];
+  sel.value=chosen.id;pick();
 }
 function pick(){
-  out=acc.outputs.get($('out').value)||null;
+  const outs=getOutputsList();
+  out=outs.find(o=>o.id===$('out').value)||null;
   if(out){status('Conectat la: '+out.name);$('test').disabled=false;sendVolumeCC()}
 }
 $('out').onchange=()=>{allOff();pick()};
 $('connect').onclick=async()=>{
   if(!navigator.requestMIDIAccess){status('Acest browser nu suportă Web MIDI.',true);return}
   try{acc=await navigator.requestMIDIAccess({sysex:false});acc.onstatechange=refresh;refresh()}
-  catch(e){status('Eroare MIDI: '+e.message,true)}
+  catch(e){status('Eroare MIDI: '+(e&&e.message?e.message:e),true)}
 };
 $('test').onclick=()=>{sendVolumeCC();raw([0x90,60,Math.round(80*volScale)]);setTimeout(()=>raw([0x80,60,0]),600)};
 
